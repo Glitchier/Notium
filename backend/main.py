@@ -1,7 +1,6 @@
-from fastapi import FastAPI
+def main():
+    print("Hello from backend!")
 
-app = FastAPI()
 
-@app.get('/')
-def read_root():
-    return {'Hello': 'World'}
+if __name__ == "__main__":
+    main()
