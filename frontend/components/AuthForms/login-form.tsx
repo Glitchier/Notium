@@ -35,7 +35,8 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "../ui/input-group"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
 export function LoginForm({
   className,
@@ -52,6 +53,20 @@ export function LoginForm({
   })
 
   const [showPassword, setShowPassword] = useState(false)
+
+  // Google/GitHub sign-in that failed comes back here as ?error=<code>.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const code = url.searchParams.get("error")
+    if (!code) return
+    toast.error(
+      code === "account_not_linked"
+        ? "This email already has a Notium account. Log in with your password first."
+        : `Couldn't sign you in (${code.replaceAll("_", " ")}). Please try again.`
+    )
+    url.searchParams.delete("error")
+    window.history.replaceState(null, "", url) // don't show it again on refresh
+  }, [])
 
   // mutate (not mutateAsync): useLogin's callbacks handle success and errors.
   const handleLogin = (values: LoginInput) => loginMutation.mutate(values)

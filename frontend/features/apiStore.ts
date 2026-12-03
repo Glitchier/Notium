@@ -118,4 +118,5 @@ export const useResetPassword = (token: string) => {
 }
 
 export const signInWith = (provider: "google" | "github") =>
-  authClient.signIn.social({ provider, callbackURL: "/" })
+  // On failure Better Auth sends you to /login?error=<code>, which the login form shows.
+  authClient.signIn.social({ provider, callbackURL: "/", errorCallbackURL: "/login" })
