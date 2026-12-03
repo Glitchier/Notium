@@ -67,6 +67,9 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     storage: "database",
+    // Reading your own session/token runs on every page and API call; counting it costs a database
+    // trip each time and protects nothing. Sign-in, sign-up and email sending stay limited.
+    customRules: { "/get-session": false, "/token": false },
   },
   advanced: {
     // Emails send after the response, so "forgot password" is equally fast for real and fake emails.

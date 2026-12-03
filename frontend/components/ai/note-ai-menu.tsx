@@ -44,10 +44,10 @@ import {
 import {
   AI_MAX_CHARS,
   type AIOperation,
-  completeAI,
   streamAI,
   useAIBlocked,
   useRefreshAIUsage,
+  useSuggestTitleAndTags,
 } from "@/features/ai"
 import { AIMarkdown } from "./ai-markdown"
 import { AICaret, AIThinking } from "./thinking"
@@ -98,7 +98,7 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
     "idle"
   )
   const [error, setError] = useState("")
-  const [naming, setNaming] = useState(false)
+  const suggest = useSuggestTitleAndTags({ onTitle, onTags })
   const abort = useRef<AbortController | null>(null)
 
   const selection = () => {
@@ -156,24 +156,10 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
     run({ operation, text })
   }
 
-  const titleAndTags = async () => {
+  const titleAndTags = () => {
     const text = noteText()
     if (!text) return toast.info("Write something first.")
-    setNaming(true)
-    try {
-      const body = `${title}\n\n${text}`.slice(0, AI_MAX_CHARS)
-      // Two requests, one after the other: each is checked against your quota.
-      const t = await completeAI({ operation: "title", text: body })
-      if (t.text) onTitle(t.text.replace(/^["']|["']$/g, "").slice(0, 200))
-      const g = await completeAI({ operation: "tags", text: body })
-      if (g.tags?.length) onTags(g.tags)
-      toast.success("Title and tags suggested.")
-    } catch (e) {
-      toast.error((e as Error).message)
-    } finally {
-      setNaming(false)
-      refreshUsage()
-    }
+    suggest.mutate(`${title}\n\n${text}`)
   }
 
   const accept = () => {
@@ -205,10 +191,10 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={!editor || naming}
+                disabled={!editor || suggest.isPending}
                 aria-label="AI tools"
               >
-                {naming ? (
+                {suggest.isPending ? (
                   <IconLoader2 className="animate-spin" />
                 ) : (
                   <IconSparkles />

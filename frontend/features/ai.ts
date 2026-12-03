@@ -1,8 +1,10 @@
 import {
   keepPreviousData,
+  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { api, apiResponse } from "@/lib/api"
 import { aiQueryKeys } from "@/lib/query-keys"
 
@@ -37,7 +39,7 @@ export async function streamAI(
   await readStream(res, onText)
 }
 
-export const completeAI = (body: AIBody) =>
+const completeAI = (body: AIBody) =>
   api<{ text?: string; tags?: string[] }>("/ai/complete", {
     method: "POST",
     body: JSON.stringify(body),
@@ -91,6 +93,30 @@ export const useRefreshAIUsage = () => {
     queryClient.invalidateQueries({ queryKey: aiQueryKeys.usage })
     queryClient.invalidateQueries({ queryKey: aiQueryKeys.history })
   }
+}
+
+// ✨ Title & tags: two requests, one after the other (each is checked against your quota).
+// The title is applied as soon as it arrives, so it's kept even if the tags request then fails.
+export const useSuggestTitleAndTags = ({
+  onTitle,
+  onTags,
+}: {
+  onTitle: (title: string) => void
+  onTags: (tags: string[]) => void
+}) => {
+  const refreshUsage = useRefreshAIUsage()
+  return useMutation({
+    mutationFn: async (text: string) => {
+      const body = text.slice(0, AI_MAX_CHARS)
+      const t = await completeAI({ operation: "title", text: body })
+      if (t.text) onTitle(t.text.replace(/^["']|["']$/g, "").slice(0, 200))
+      const g = await completeAI({ operation: "tags", text: body })
+      if (g.tags?.length) onTags(g.tags)
+    },
+    onSuccess: () => toast.success("Title and tags suggested."),
+    onError: (error) => toast.error(error.message),
+    onSettled: refreshUsage,
+  })
 }
 
 export const useAIBlocked = () => {
