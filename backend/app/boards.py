@@ -1,4 +1,5 @@
 """Whiteboards: an Excalidraw scene (a list of shapes) per board, owned by one user."""
+import asyncio
 import json
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -67,13 +68,13 @@ class BoardPage(BaseModel):
 
 @router.get("")
 async def list_boards(db: DB, user: CurrentUser, page: Annotated[int, Query(ge=1)] = 1,
-                      page_size: Annotated[int, Query(ge=1, le=60)] = 24) -> BoardPage:
+                      page_size: Annotated[int, Query(ge=1, le=60)] = 16) -> BoardPage:
     # Count the shapes in the database instead of sending them all: the list stays light.
     fields = {"title": 1, "preview_svg": 1, "created_at": 1, "updated_at": 1, "element_count": {"$size": "$elements"}}
     cursor = (db.boards.find({"user_id": user.id}, fields).sort("updated_at", -1)
               .skip((page - 1) * page_size).limit(page_size))
-    return BoardPage(items=[summary(d) async for d in cursor],
-                     total=await db.boards.count_documents({"user_id": user.id}))
+    docs, total = await asyncio.gather(cursor.to_list(), db.boards.count_documents({"user_id": user.id}))
+    return BoardPage(items=[summary(d) for d in docs], total=total)
 
 
 @router.post("", status_code=201)

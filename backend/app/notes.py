@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -55,7 +56,7 @@ class NotePatch(BaseModel):
 class NoteOut(BaseModel):
     id: str
     title: str
-    content_html: str
+    content_html: str = ""  # empty in lists: cards only need the snippet; open the note for the HTML
     snippet: str
     folder_id: str | None
     tags: list[str]
@@ -73,7 +74,7 @@ class NotePage(BaseModel):
 
 def to_out(doc: dict) -> NoteOut:
     return NoteOut(
-        id=str(doc["_id"]), title=doc["title"], content_html=doc["content_html"],
+        id=str(doc["_id"]), title=doc["title"], content_html=doc.get("content_html", ""),
         snippet=doc["content_text"][:160],
         folder_id=str(doc["folder_id"]) if doc.get("folder_id") else None,
         tags=doc["tags"], is_favorite=doc["is_favorite"], is_archived=doc["is_archived"],
@@ -146,9 +147,13 @@ def note_filter(user_id: str, view: View = "all", folder_id: str | None = None, 
     return query
 
 
+PAGE_SIZE = 16
+LIST_FIELDS = {"content_html": 0}  # the heaviest field, and no list shows it
+
+
 async def search_notes(db: AsyncDatabase, user_id: str, *, view: View = "all", folder_id: str | None = None,
                        tag: str | None = None, q: str | None = None, sort: Sort = "updated",
-                       page: int = 1, page_size: int = 20,
+                       page: int = 1, page_size: int = PAGE_SIZE,
                        embedder: EmbeddingProvider | None = None) -> tuple[list[dict], int]:
     """The search seam: every list and search goes through here; callers never change."""
     query = note_filter(user_id, view, folder_id, tag)
@@ -156,9 +161,10 @@ async def search_notes(db: AsyncDatabase, user_id: str, *, view: View = "all", f
         return await hybrid_search(db, user_id, query, q, embedder, page, page_size)
     if q:
         query["$text"] = {"$search": q}
-    total = await db.notes.count_documents(query)
-    cursor = db.notes.find(query).sort(SORTS[sort]).skip((page - 1) * page_size).limit(page_size)
-    return [doc async for doc in cursor], total
+    cursor = db.notes.find(query, LIST_FIELDS).sort(SORTS[sort]).skip((page - 1) * page_size).limit(page_size)
+    # Both at once: one database round trip of waiting instead of two.
+    items, total = await asyncio.gather(cursor.to_list(), db.notes.count_documents(query))
+    return items, total
 
 
 async def hybrid_search(db: AsyncDatabase, user_id: str, query: dict, q: str, embedder: EmbeddingProvider,
@@ -175,7 +181,7 @@ async def hybrid_search(db: AsyncDatabase, user_id: str, query: dict, q: str, em
         vector_ids = []  # AI or vector index unavailable: keyword results still work
     ranked = retrieval.rrf(keyword_ids, vector_ids)[:100]
     # Re-apply every filter (owner, view, folder, tag): vector hits can include archived or trashed notes.
-    found = {d["_id"]: d async for d in db.notes.find(query | {"_id": {"$in": ranked}})}
+    found = {d["_id"]: d async for d in db.notes.find(query | {"_id": {"$in": ranked}}, LIST_FIELDS)}
     ordered = [found[i] for i in ranked if i in found]
     start = (page - 1) * page_size
     return ordered[start:start + page_size], len(ordered)
@@ -189,7 +195,7 @@ async def list_notes(db: DB, user: CurrentUser,
                      view: View = "all", folder_id: str | None = None,
                      tag: str | None = None, q: Annotated[str | None, Query(max_length=200)] = None,
                      sort: Sort = "updated", page: Annotated[int, Query(ge=1)] = 1,
-                     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+                     page_size: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
                      semantic: bool = False) -> NotePage:
     items, total = await search_notes(db, user.id, view=view, folder_id=folder_id, tag=tag, q=q,
                                       sort=sort, page=page, page_size=page_size,

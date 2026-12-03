@@ -108,3 +108,16 @@ def test_tags_endpoint(client):
 def test_sanitize_units():
     assert html_to_text(clean_html("<p>Tom &amp; Jerry</p><p>b</p>")) == "Tom & Jerry\nb"
     assert "javascript" not in clean_html('<a href="javascript:alert(1)">x</a>')
+
+
+def test_list_pages_of_16_without_html(client):
+    # its own user: the test database is only emptied once per run
+    for i in range(17):
+        new_note(client, "paula", title=f"n{i}", content_html="<p>body text</p>")
+    first = client.get("/api/notes", headers=auth("paula")).json()
+    assert len(first["items"]) == 16 and first["total"] == 17
+    assert first["items"][0]["content_html"] == "" and first["items"][0]["snippet"] == "body text"
+    second = client.get("/api/notes?page=2", headers=auth("paula")).json()["items"]
+    assert len(second) == 1 and second[0]["id"] not in {n["id"] for n in first["items"]}
+    note = client.get(f"/api/notes/{second[0]['id']}", headers=auth("paula")).json()
+    assert note["content_html"] == "<p>body text</p>"  # opening a note still sends the full HTML

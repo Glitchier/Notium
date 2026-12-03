@@ -49,7 +49,7 @@ export type NoteVersion = {
   snippet: string
 }
 
-export const PAGE_SIZE = 20
+export const PAGE_SIZE = 16
 
 export const useNotes = (params: NoteListParams) =>
   useQuery({

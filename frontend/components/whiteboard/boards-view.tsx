@@ -53,6 +53,7 @@ import {
   useBoards,
   useCreateBoard,
   useDeleteBoard,
+  usePrefetchBoard,
   useUpdateBoard,
 } from "@/features/boards"
 import { makePreview } from "./preview"
@@ -66,6 +67,7 @@ export function BoardsView() {
   const { data, isPending, error, refetch } = useBoards(usePageParam())
   const boards = data?.items ?? []
   const create = useCreateBoard()
+  const prefetch = usePrefetchBoard()
   const [renaming, setRenaming] = useState<BoardSummary | null>(null)
   const [deleting, setDeleting] = useState<BoardSummary | null>(null)
 
@@ -136,6 +138,9 @@ export function BoardsView() {
                 <Link
                   href={`/whiteboard/${board.id}`}
                   className="block focus-visible:outline-none"
+                  onPointerEnter={() => prefetch(board.id)}
+                  onPointerDown={() => prefetch(board.id)}
+                  onFocus={() => prefetch(board.id)}
                 >
                   <div className="flex aspect-[16/10] items-center justify-center border-b bg-muted/40 p-4">
                     <BoardThumb board={board} />

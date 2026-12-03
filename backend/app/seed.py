@@ -68,7 +68,7 @@ NOTES = [
      "<p>Decided to move from REST polling to webhooks. Owners: backend team.</p>"),
     (None, "Draft I don't need anymore", [], False, False, True, 3,
      "<p>This note is in the Bin. Restore it or delete it forever.</p>"),
-    # Enough extra notes that All Notes spills onto a second page (20 per page).
+    # Enough extra notes that All Notes spills onto a second page (16 per page).
     ("Work", "Sprint retro: what went well", ["meetings"], False, False, False, 13,
      "<ul><li>Shipped search on time</li><li>Fewer bugs reported</li></ul><p>Next: write tests earlier.</p>"),
     ("Work", "API naming conventions", ["backend"], False, False, False, 16,

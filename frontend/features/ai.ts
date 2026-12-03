@@ -105,7 +105,7 @@ export type AIHistoryEntry = {
   created_at: string
 }
 
-export const AI_HISTORY_PAGE_SIZE = 20
+export const AI_HISTORY_PAGE_SIZE = 16
 
 export const useAIHistory = (page = 1) =>
   useQuery({

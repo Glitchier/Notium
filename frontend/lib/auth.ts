@@ -59,6 +59,9 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
+    // Every page and token request checks the session. A signed 5-minute cookie answers that
+    // without a database trip. Trade-off: a session revoked in Settings stays usable for up to 5 min.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   // Counters in MongoDB, so the limit holds across every serverless instance.
   rateLimit: {

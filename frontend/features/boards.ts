@@ -28,7 +28,7 @@ export type BoardPatch = Partial<
 >
 
 export type BoardPage = { items: BoardSummary[]; total: number }
-export const BOARD_PAGE_SIZE = 24
+export const BOARD_PAGE_SIZE = 16
 
 export const useBoards = (page = 1) =>
   useQuery({
@@ -43,6 +43,19 @@ export const useBoard = (id: string) =>
     queryKey: boardQueryKeys.detail(id),
     queryFn: () => api<Board>(`/boards/${id}`),
   })
+
+// Hover/tap on a board card: start loading the board and the (large) Excalidraw code before the click.
+export const usePrefetchBoard = () => {
+  const queryClient = useQueryClient()
+  return (id: string) => {
+    void import("@excalidraw/excalidraw")
+    void queryClient.prefetchQuery({
+      queryKey: boardQueryKeys.detail(id),
+      queryFn: () => api<Board>(`/boards/${id}`),
+      staleTime: 30_000, // don't refetch on every hover
+    })
+  }
+}
 
 export const useCreateBoard = () => {
   const queryClient = useQueryClient()

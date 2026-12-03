@@ -66,7 +66,7 @@ Browser ── https://your-app.vercel.app ──┐
 | Editor / board | TipTap v3, Excalidraw |
 | Email | Gmail SMTP via Nodemailer |
 | Hosting | Vercel Hobby (both apps, one domain) |
-| Tests | pytest against a real MongoDB test database (44 tests) |
+| Tests | pytest against a real MongoDB test database (45 tests) |
 
 ## Run it locally
 

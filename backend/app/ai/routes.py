@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -63,13 +64,15 @@ async def usage(db: DB, user: CurrentUser) -> dict:
 
 @router.get("/history")
 async def history(db: DB, user: CurrentUser, page: Annotated[int, Query(ge=1)] = 1,
-                  page_size: Annotated[int, Query(ge=1, le=100)] = 20) -> dict:
+                  page_size: Annotated[int, Query(ge=1, le=100)] = 16) -> dict:
     """The /ai-history page, newest first, one page at a time."""
-    cursor = (db.ai_history.find({"user_id": user.id}).sort("created_at", -1)
+    cursor = (db.ai_history.find({"user_id": user.id}, {"operation": 1, "status": 1, "created_at": 1})
+              .sort("created_at", -1)
               .skip((page - 1) * page_size).limit(page_size))
+    docs, total = await asyncio.gather(cursor.to_list(), db.ai_history.count_documents({"user_id": user.id}))
     items = [{"id": str(h["_id"]), "operation": h["operation"], "status": h["status"],
-              "created_at": h["created_at"]} async for h in cursor]
-    return {"items": items, "total": await db.ai_history.count_documents({"user_id": user.id})}
+              "created_at": h["created_at"]} for h in docs]
+    return {"items": items, "total": total}
 
 
 @router.post("/ask")
