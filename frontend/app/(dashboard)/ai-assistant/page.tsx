@@ -1,7 +1,5 @@
-import React from "react"
+import { AskNotes } from "@/components/ai/ask-notes"
 
-const AiAssistantPage = () => {
-  return <div>AiAssistantPage</div>
+export default function AskPage() {
+  return <AskNotes />
 }
-
-export default AiAssistantPage

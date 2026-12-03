@@ -13,11 +13,14 @@ import Link from "next/link"
 
 const names: Record<string, string> = {
   favorites: "Favorites",
-  recents: "Recents",
   folders: "Folders",
-  "ai-assistant": "AI Assistant",
+  archive: "Archive",
+  notes: "Note",
+  "ai-assistant": "Ask your notes",
   "ai-history": "AI History",
+  whiteboard: "Whiteboard",
   bin: "Bin",
+  settings: "Settings",
 }
 
 const DashboardBreadcrumb = () => {

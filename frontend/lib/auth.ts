@@ -3,7 +3,8 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb"
 import { jwt } from "better-auth/plugins"
 import { nextCookies } from "better-auth/next-js"
 import { MongoClient } from "mongodb"
-import { resend } from "./resend"
+import { after } from "next/server"
+import { escapeHtml, sendEmail } from "./email"
 
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI is not set. Check .env")
@@ -31,23 +32,42 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     requireEmailVerification: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail(
+        user.email,
+        "Reset your Notium password",
+        `<p>Hi ${escapeHtml(user.name || "")},</p>
+         <p><a href="${url}">Reset your password</a>. The link expires in 1 hour.</p>
+         <p>Didn't ask for this? Ignore this email. Your password hasn't changed.</p>`
+      )
+    },
+    // People reset passwords because they think someone else is in their account: kick everyone out.
+    revokeSessionsOnPasswordReset: true,
   },
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await resend.emails.send({
-        from: process.env.RESEND_FROM_EMAIL as string,
-        to: user.email,
-        subject: "Verify your email for Notium",
-        html: `<p>Hi ${user.name || ""},</p><p>Click the link below to verify your email address:</p><p><a href="${url}">${url}</a></p><p>This link expires in 1 hour.</p>`,
-      })
+      await sendEmail(
+        user.email,
+        "Verify your email for Notium",
+        `<p>Hi ${escapeHtml(user.name || "")},</p><p>Click the link below to verify your email address:</p><p><a href="${url}">${url}</a></p><p>This link expires in 1 hour.</p>`
+      )
     },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
+  },
+  // Counters in MongoDB, so the limit holds across every serverless instance.
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+  },
+  advanced: {
+    // Emails send after the response, so "forgot password" is equally fast for real and fake emails.
+    backgroundTasks: { handler: (promise) => after(promise) },
   },
 
   plugins: [
@@ -71,10 +91,6 @@ export const auth = betterAuth({
     },
   },
 
-  account: {
-    accountLinking: {
-      enabled: true,
-      trustedProviders: ["google", "github"],
-    },
-  },
+  // No `trustedProviders`: that setting SKIPS the provider's email-verified check (guide 03, step 5).
+  account: { accountLinking: { enabled: true } },
 })

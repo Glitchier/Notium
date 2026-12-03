@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
@@ -29,7 +30,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { SignupInput, signupSchema } from "@/features/auth/schemas"
-import { useSignUp } from "@/features/apiStore"
+import { signInWith, useSignUp } from "@/features/apiStore"
 
 export function SignupForm({
   className,
@@ -49,9 +50,7 @@ export function SignupForm({
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
-  const onSubmit = async (values: SignupInput) => {
-    await signUpMutation.mutateAsync(values)
-  }
+  const onSubmit = (values: SignupInput) => signUpMutation.mutate(values)
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -206,12 +205,20 @@ export function SignupForm({
 
               {/* OAuth buttons */}
               <Field className="grid grid-cols-2 gap-4">
-                <Button variant="outline" type="button">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => signInWith("google")}
+                >
                   <IconBrandGoogleFilled />
                   <span className="text-xs font-medium">Google</span>
                 </Button>
 
-                <Button variant="outline" type="button">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => signInWith("github")}
+                >
                   <IconBrandGithub />
                   <span className="text-xs font-medium">Github</span>
                 </Button>
@@ -220,9 +227,9 @@ export function SignupForm({
               {/* Login */}
               <FieldDescription className="text-center">
                 Already have an account?{" "}
-                <a href="/login" className="underline underline-offset-4">
+                <Link href="/login" className="underline underline-offset-4">
                   Login
-                </a>
+                </Link>
               </FieldDescription>
             </FieldGroup>
           </form>

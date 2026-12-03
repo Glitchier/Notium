@@ -4,3 +4,26 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   msw: false
+
+minimumReleaseAgeExclude:
+  - '@next/env@16.5.0'
+  - '@next/swc-darwin-arm64@16.5.0'
+  - '@next/swc-darwin-x64@16.5.0'
+  - '@next/swc-linux-arm64-gnu@16.5.0'
+  - '@next/swc-linux-arm64-musl@16.5.0'
+  - '@next/swc-linux-x64-gnu@16.5.0'
+  - '@next/swc-linux-x64-musl@16.5.0'
+  - '@next/swc-win32-arm64-msvc@16.5.0'
+  - '@next/swc-win32-x64-msvc@16.5.0'
+  - next@16.5.0
+  - '@next/eslint-plugin-next@16.5.0'
+  - eslint-config-next@16.5.0
+
+# Security patches for packages that Excalidraw and Next pull in (same major version, so nothing breaks).
+overrides:
+  nanoid@3: ^3.3.18
+  nanoid@5: ^5.1.16
+  lodash-es: ^4.18.1
+  cross-spawn: ^7.1.0
+  postcss@8: ^8.5.10
+  source-map-js: ^1.2.2

@@ -1,10 +1,21 @@
 "use client"
 
 import * as React from "react"
-
-import { NavMain } from "@/components/nav-main"
-import { NavAI } from "@/components/nav-projects"
+import Link from "next/link"
+import {
+  IconArchive,
+  IconBackground,
+  IconFileStar,
+  IconFolderOpen,
+  IconHistoryToggle,
+  IconNotebook,
+  IconSparkles,
+  IconTrash,
+  IconVectorBezier2,
+} from "@tabler/icons-react"
+import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
+import { AIUsageMeter } from "@/components/ai/usage-meter"
 import {
   Sidebar,
   SidebarContent,
@@ -14,74 +25,21 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import {
-  IconBackground,
-  IconNotebook,
-  IconFileStar,
-  IconHistory,
-  IconFolderOpen,
-  IconSparkles,
-  IconHistoryToggle,
-  IconTrash,
-  IconPresentation,
-} from "@tabler/icons-react"
-import { NavOthers } from "./nav-others"
-import Link from "next/link"
 
-const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
-  },
-  navMain: [
-    {
-      title: "All Notes",
-      url: "/",
-      icon: <IconNotebook />,
-      isActive: true,
-    },
-    {
-      title: "White Board",
-      url: "/whiteboard",
-      icon: <IconPresentation />,
-    },
-    {
-      title: "Favorites",
-      url: "/favorites",
-      icon: <IconFileStar />,
-    },
-    {
-      title: "Recents",
-      url: "/recents",
-      icon: <IconHistory />,
-    },
-    {
-      title: "Folders",
-      url: "/folders",
-      icon: <IconFolderOpen />,
-    },
-  ],
-  projects: [
-    {
-      name: "AI Assistant",
-      url: "/ai-assistant",
-      icon: <IconSparkles />,
-    },
-    {
-      name: "AI History",
-      url: "/ai-history",
-      icon: <IconHistoryToggle />,
-    },
-  ],
-  others: [
-    {
-      name: "Bin",
-      url: "/bin",
-      icon: <IconTrash />,
-    },
-  ],
-}
+const notes: NavItem[] = [
+  { title: "All Notes", url: "/", icon: <IconNotebook /> },
+  { title: "Whiteboard", url: "/whiteboard", icon: <IconVectorBezier2 /> },
+  { title: "Favorites", url: "/favorites", icon: <IconFileStar /> },
+  { title: "Folders", url: "/folders", icon: <IconFolderOpen /> },
+  { title: "Archive", url: "/archive", icon: <IconArchive /> },
+]
+
+const ai: NavItem[] = [
+  { title: "Ask your notes", url: "/ai-assistant", icon: <IconSparkles /> },
+  { title: "AI History", url: "/ai-history", icon: <IconHistoryToggle /> },
+]
+
+const others: NavItem[] = [{ title: "Bin", url: "/bin", icon: <IconTrash /> }]
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
@@ -91,7 +49,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-white">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                   <IconBackground className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
@@ -106,12 +64,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
-        <NavAI projects={data.projects} />
+        <NavMain label="Notes" items={notes} />
+        <NavMain label="AI" items={ai} />
       </SidebarContent>
       <SidebarFooter>
-        <NavOthers items={data.others} />
-        <NavUser user={data.user} />
+        <AIUsageMeter />
+        <NavMain items={others} />
+        <NavUser />
       </SidebarFooter>
     </Sidebar>
   )

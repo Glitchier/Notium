@@ -1,7 +1,5 @@
-import React from "react"
+import { AIHistoryView } from "@/components/ai/ai-history-view"
 
-const AiHistoryPage = () => {
-  return <div>AiHistoryPage</div>
+export default function AIHistoryPage() {
+  return <AIHistoryView />
 }
-
-export default AiHistoryPage

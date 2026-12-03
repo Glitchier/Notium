@@ -1,7 +1,5 @@
-import React from "react"
+import { FoldersView } from "@/components/folders/folders-view"
 
-const FoldersPage = () => {
-  return <div>FoldersPage</div>
+export default function FoldersPage() {
+  return <FoldersView />
 }
-
-export default FoldersPage

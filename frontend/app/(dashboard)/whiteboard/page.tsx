@@ -1,7 +1,5 @@
-import React from "react"
+import { BoardsView } from "@/components/whiteboard/boards-view"
 
-const WhiteBoardPage = () => {
-  return <div>WhiteBoardPage</div>
+export default function WhiteboardPage() {
+  return <BoardsView />
 }
-
-export default WhiteBoardPage

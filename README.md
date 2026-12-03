@@ -1,126 +1,154 @@
 # Notium
 
-An AI-powered note-taking app — capture your thoughts, and let a model help you organize, search, and reason across them.
+A note-taking app with an AI that knows your notes. Write in a rich editor, sketch on a whiteboard, then search by meaning or ask questions like *"what did I decide about the login flow?"* and get answers with links to the notes and boards they came from.
+
+Everything runs on free tiers: Vercel Hobby, MongoDB Atlas M0, the Gemini free API and Gmail SMTP.
 
 <p>
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
-  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind-v4-38BDF8?logo=tailwindcss&logoColor=white">
-  <img alt="Status" src="https://img.shields.io/badge/status-early%20development-orange">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Python%203.13-009688?logo=fastapi&logoColor=white">
+  <img alt="MongoDB Atlas" src="https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white">
+  <img alt="Gemini" src="https://img.shields.io/badge/AI-Gemini-8E75B2?logo=googlegemini&logoColor=white">
 </p>
 
----
+## Features
 
-## Project status
+**Accounts**
+- Sign up with email and password (with email verification), Google or GitHub
+- Forgot / reset password by email
+- Settings: link or unlink Google/GitHub, see and sign out other devices
+- Rate-limited auth endpoints
 
-**Early development.** Notium is currently a UI foundation — the app shell, design system, and auth screens are in place, but the note-taking and AI features described below are not implemented yet. Treat the roadmap as intent, not as shipped functionality.
+**Notes**
+- Rich text editor (TipTap) that autosaves, with version history and restore
+- Folders, tags (shadcn combobox chips), favourites, archive, and a Bin that empties itself after 30 days
+- Keyword search, filters and sorting, with the state kept in the URL
+- Pagination on every long list (notes, favourites, archive, bin, whiteboards, AI history)
 
-**What works today**
+**Whiteboard**
+- Excalidraw boards that save as you draw, with thumbnails and full-screen mode
 
-- Next.js 16 App Router setup on Turbopack, React 19, TypeScript in strict mode
-- A full [shadcn/ui](https://ui.shadcn.com) component library (42 primitives) on Tailwind CSS v4
-- Light / dark / system theming with a `d` keyboard shortcut to toggle
-- Login and signup screens, including Google and GitHub buttons — **presentation only, not wired to any auth provider**
-- A collapsible dashboard sidebar shell — still populated with placeholder navigation
-- A theme-adaptive favicon that follows the OS colour scheme
+**AI (Gemini)**
+- Improve writing, explain, summarize, translate, suggest a title and tags
+- Search by meaning: hybrid vector + keyword search
+- **Ask your notes:** answers grounded in your notes *and* whiteboard text, with numbered sources
+- Related notes, a daily usage meter with per-user and global limits, and an AI history page
 
-**Not built yet**
+## How it fits together
 
-- Notes: creating, editing, storing, or retrieving them
-- Any AI capability — no model provider is integrated
-- Authentication logic, sessions, or a user database
-- API routes and the backend service
+```
+Browser ── https://your-app.vercel.app ──┐
+                                         │  one domain, no CORS
+            ┌────────────────────────────┴───────────────────────────┐
+            │  /api/auth/*  → Next.js (Better Auth: login, sessions) │
+            │  /api/*       → FastAPI (notes, boards, AI)            │
+            │  everything else → Next.js pages                       │
+            └──────────────┬──────────────────────────┬──────────────┘
+                           │                          │
+                 MongoDB Atlas (users, notes, boards, vectors)
+                 Gmail SMTP (emails)            Gemini (AI)
+```
 
-## Roadmap
-
-- [x] Project scaffolding, design system, and theming
-- [x] Auth screens (UI)
-- [ ] Authentication and user sessions
-- [ ] Notes CRUD with persistence
-- [ ] Rich text editor
-- [ ] AI: summarize, expand, and rewrite a note
-- [ ] AI: semantic search across your notes
-- [ ] AI: ask questions grounded in your own notes
-- [ ] Tags, folders, and full-text search
-- [ ] Backend service (`notium-backend`)
+- **Login:** Better Auth in Next.js issues a short-lived JWT (15 min). FastAPI checks it with Better Auth's public key from `/api/auth/jwks`, so the Python side never handles passwords or cookies.
+- **AI search:** notes and boards are split into chunks and embedded with `gemini-embedding-001`, then stored in MongoDB with an Atlas Vector Search index. Changed items are re-embedded lazily, just before a search needs them, so there's no background job to pay for.
+- **Deployment:** one Vercel project runs both apps as two *services* ([vercel.json](vercel.json)). Locally, `next.config.ts` forwards `/api/*` to FastAPI on port 8000, so the browser uses the same relative URLs everywhere.
 
 ## Tech stack
 
-| Layer      | Choice                                                        |
-| ---------- | ------------------------------------------------------------- |
-| Framework  | Next.js 16 (App Router, Turbopack)                             |
-| UI         | React 19, TypeScript (strict)                                  |
-| Styling    | Tailwind CSS v4, CSS variables, `zinc` base colour             |
-| Components | shadcn/ui (`radix-rhea` style), Radix UI, Base UI, Vaul        |
-| Icons      | Tabler Icons                                                   |
-| Theming    | next-themes (system default)                                   |
-| Fonts      | Outfit (sans), Geist Mono (mono)                               |
-| Toasts     | Sonner                                                         |
-| Tooling    | ESLint, Prettier + `prettier-plugin-tailwindcss`, pnpm          |
+| Layer | Choice |
+| --- | --- |
+| Frontend | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query |
+| Auth | Better Auth (email/password, Google, GitHub) + JWT plugin |
+| Backend | FastAPI, PyMongo async, Pydantic v2, managed with `uv` |
+| Database | MongoDB Atlas M0, including Atlas Vector Search |
+| AI | Gemini free tier via `google-genai` |
+| Editor / board | TipTap v3, Excalidraw |
+| Email | Gmail SMTP via Nodemailer |
+| Hosting | Vercel Hobby (both apps, one domain) |
+| Tests | pytest against a real MongoDB test database (44 tests) |
 
-## Getting started
+## Run it locally
 
-**Prerequisites:** Node.js 20+ (developed on 22) and [pnpm](https://pnpm.io) 10+.
+**You need:** Node.js 20+ with [pnpm](https://pnpm.io), Python 3.13 with [uv](https://docs.astral.sh/uv/), and a free MongoDB Atlas cluster.
 
-```bash
-git clone https://github.com/Glitchier/Notium.git
-cd Notium
-pnpm install
-pnpm dev
-```
+1. **Clone**
+   ```bash
+   git clone https://github.com/Glitchier/Notium.git
+   cd Notium
+   ```
+2. **Environment files:** copy each example and fill it in. Every variable is explained inside.
+   ```bash
+   cp frontend/.env.example frontend/.env
+   cp backend/.env.example backend/.env
+   ```
+3. **Backend** (terminal 1)
+   ```bash
+   cd backend
+   uv sync
+   uv run python -m app.db            # create the database indexes (once)
+   uv run fastapi dev app/main.py     # http://localhost:8000/api/docs
+   ```
+4. **Frontend** (terminal 2)
+   ```bash
+   cd frontend
+   pnpm install
+   pnpm dev                           # http://localhost:3000
+   ```
+5. **Optional sample data:** sign up first, then fill your account with sample notes, folders and whiteboards.
+   ```bash
+   cd backend
+   uv run python -m app.seed          # add --remove to take them out again
+   ```
 
-Open [http://localhost:3000](http://localhost:3000). The auth screens live at `/login` and `/signup`.
+Search by meaning and "Ask your notes" also need the Atlas vector index `chunks_vector` on `notium.note_chunks` (768 dimensions, cosine, with `user_id` as a filter field).
 
-No environment variables are required yet. Once a database and a model provider are added, they will go in a `.env.local` file (all `.env*` files are gitignored).
+## Commands
 
-### Scripts
-
-| Command          | Description                                  |
-| ---------------- | -------------------------------------------- |
-| `pnpm dev`       | Start the dev server                          |
-| `pnpm build`     | Production build                              |
-| `pnpm start`     | Serve the production build                    |
-| `pnpm lint`      | Run ESLint                                    |
-| `pnpm format`    | Format `.ts`/`.tsx` with Prettier             |
-| `pnpm typecheck` | Type-check without emitting                   |
+| Where | Command | What it does |
+| --- | --- | --- |
+| `frontend/` | `pnpm dev` | Dev server |
+| `frontend/` | `pnpm build` / `pnpm start` | Production build / serve it |
+| `frontend/` | `pnpm lint` / `pnpm typecheck` / `pnpm format` | ESLint / TypeScript / Prettier |
+| `backend/` | `uv run fastapi dev app/main.py` | API with auto-reload |
+| `backend/` | `uv run pytest -q` | Tests (uses `TEST_MONGODB_URI`, never the real database) |
+| `backend/` | `uv run python -m app.db` | Create or update indexes |
+| `backend/` | `uv run python -m app.seed [email] [--remove]` | Add or remove sample data |
 
 ## Project structure
 
 ```
-.
-├── app/
-│   ├── (auth)/              # login + signup, no app chrome
-│   ├── (dashboard)/         # sidebar shell for the signed-in app
-│   ├── globals.css          # Tailwind v4 theme + design tokens
-│   ├── icon.svg             # theme-adaptive favicon
-│   ├── favicon.ico          # raster fallback (Safari, legacy)
-│   ├── apple-icon.png       # iOS home screen icon
-│   └── layout.tsx           # fonts, ThemeProvider, TooltipProvider
-├── components/
-│   ├── AuthForms/           # login-form, signup-form
-│   ├── ui/                  # shadcn/ui primitives
-│   ├── app-sidebar.tsx      # sidebar + nav-* sections
-│   └── theme-provider.tsx   # next-themes wrapper + `d` hotkey
-├── hooks/
-├── lib/                     # cn() and shared helpers
-└── public/
+Notium/
+├── vercel.json            two services (web + api) and the /api routing
+├── frontend/              Next.js
+│   ├── app/(auth)/        login, signup, forgot-password, reset-password
+│   ├── app/(dashboard)/   notes, favourites, archive, bin, folders, whiteboard, AI, settings
+│   ├── components/        feature components + components/ui (shadcn)
+│   ├── features/          TanStack Query hooks, one file per area
+│   └── lib/               auth (Better Auth), api client, email
+└── backend/               FastAPI
+    ├── app/               main, config, db (indexes), security (JWT), notes, folders, boards, seed
+    ├── app/ai/            Gemini provider, prompts, quotas, chunking, retrieval (vector + RRF), routes
+    └── tests/
 ```
 
-Route groups (`(auth)`, `(dashboard)`) organize layouts without adding URL segments — `/login` and `/signup` render bare, while dashboard routes get the sidebar.
+## Deploying
 
-## Conventions
+The app deploys as one Vercel project from the repo root. In short:
 
-- **Imports** use the `@/` alias, which maps to the project root.
-- **Formatting** is Prettier-enforced: no semicolons, double quotes, 2-space indent, 80 columns. Tailwind classes are sorted automatically.
-- **Components** come from shadcn/ui. Add one with `pnpm dlx shadcn@latest add <component>`; it lands in `components/ui/`.
-- **Theming** flows through the CSS variables in `app/globals.css`. Use semantic tokens (`bg-background`, `text-muted-foreground`) rather than hard-coded colours so both themes stay correct.
-- **Next.js 16** changed a number of APIs and conventions. When in doubt, check `node_modules/next/dist/docs/` rather than relying on older guides.
+1. Create a production MongoDB user, allow network access from anywhere, and run `uv run python -m app.db` against the production database.
+2. Import the GitHub repo in Vercel (root directory = repo root) and add the environment variables from both `.env.example` files, with `BETTER_AUTH_URL` and `AUTH_URL` set to your Vercel URL.
+3. Add `https://<your-app>.vercel.app/api/auth/callback/google` and `/github` to the Google and GitHub OAuth apps.
+4. Deploy, then test sign-up → email → notes → AI on the live URL.
 
-## Contributing
+In production, `/api/docs` is turned off and the app sends security headers (`X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
 
-The project is early enough that architecture is still in flux. If you'd like to help, open an issue to discuss the direction before starting on anything substantial.
+## Security notes
+
+- Every note, folder, board and AI record is scoped to the signed-in user, and the tests check that user B gets 404 on user A's data (including vector search).
+- Note HTML is sanitized on the server with `nh3`. The JWT algorithm is pinned and `exp`, `iss` and `aud` are checked.
+- `.env` files are gitignored; only the `.env.example` files are committed.
 
 ## License
 
-Not yet licensed. Until a `LICENSE` file is added, all rights are reserved by the author.
+Not licensed yet. All rights reserved by the author until a `LICENSE` file is added.

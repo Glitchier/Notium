@@ -1,7 +1,10 @@
-import React from "react"
+import { Suspense } from "react"
+import { BinView } from "@/components/notes/bin-view"
 
-const BinPage = () => {
-  return <div>BinPage</div>
+export default function BinPage() {
+  return (
+    <Suspense>
+      <BinView />
+    </Suspense>
+  )
 }
-
-export default BinPage

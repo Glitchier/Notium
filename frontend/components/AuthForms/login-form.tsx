@@ -1,3 +1,5 @@
+"use client"
+
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,8 +25,7 @@ import {
   IconLoader2,
 } from "@tabler/icons-react"
 import Link from "next/link"
-import { useLogin } from "@/features/apiStore"
-import { useRouter } from "next/navigation"
+import { signInWith, useLogin } from "@/features/apiStore"
 import { LoginInput, loginSchema } from "@/features/auth/schemas"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -35,13 +36,11 @@ import {
   InputGroupInput,
 } from "../ui/input-group"
 import { useState } from "react"
-import { authClient } from "@/lib/auth-client"
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const router = useRouter()
   const loginMutation = useLogin()
   const isLoading = loginMutation.isPending
   const {
@@ -54,20 +53,8 @@ export function LoginForm({
 
   const [showPassword, setShowPassword] = useState(false)
 
-  const handleLogin = async (values: LoginInput) => {
-    await loginMutation.mutateAsync(values)
-    if (loginMutation.isSuccess) {
-      router.push("/")
-    }
-  }
-
-  const handleGoogleLogin = async () => {
-    await authClient.signIn.social({ provider: "google", callbackURL: "/" })
-  }
-
-  const handleGithubLogin = async () => {
-    await authClient.signIn.social({ provider: "github", callbackURL: "/" })
-  }
+  // mutate (not mutateAsync): useLogin's callbacks handle success and errors.
+  const handleLogin = (values: LoginInput) => loginMutation.mutate(values)
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -83,7 +70,7 @@ export function LoginForm({
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={handleGoogleLogin}
+                  onClick={() => signInWith("google")}
                 >
                   <IconBrandGoogleFilled />
                   <span className="text-xs font-medium">Google</span>
@@ -91,7 +78,7 @@ export function LoginForm({
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={handleGithubLogin}
+                  onClick={() => signInWith("github")}
                 >
                   <IconBrandGithub />
                   <span className="text-xs font-medium">Github</span>
@@ -118,12 +105,12 @@ export function LoginForm({
               <Field className="gap-1">
                 <div className="flex items-center">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
-                  <a
-                    href="#"
+                  <Link
+                    href="/forgot-password"
                     className="ml-auto text-xs font-medium underline-offset-4 hover:underline"
                   >
                     Forgot your password?
-                  </a>
+                  </Link>
                 </div>
                 <InputGroup>
                   <InputGroupInput
