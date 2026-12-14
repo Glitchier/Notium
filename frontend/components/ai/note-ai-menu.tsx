@@ -9,7 +9,7 @@ import {
   IconListDetails,
   IconLoader2,
   IconSparkles,
-  IconTags,
+  IconHeading,
   IconWand,
 } from "@tabler/icons-react"
 import { Button } from "@/components/ui/button"
@@ -47,7 +47,7 @@ import {
   streamAI,
   useAIBlocked,
   useRefreshAIUsage,
-  useSuggestTitleAndTags,
+  useSuggestTitle,
 } from "@/features/ai"
 import { AIMarkdown } from "./ai-markdown"
 import { AICaret, AIThinking } from "./thinking"
@@ -82,13 +82,18 @@ const TITLES: Record<Job["operation"], string> = {
 }
 
 type Props = {
-  editor: Editor | null
+  editor: Editor | null // text notes
+  plainText?: () => string // checklists: Summarize, Translate and Suggest title read this
   title: string
   onTitle: (title: string) => void
-  onTags: (tags: string[]) => void
 }
 
-export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
+export function NoteAIMenu({
+  editor,
+  plainText,
+  title,
+  onTitle,
+}: Props) {
   const blocked = useAIBlocked()
   const refreshUsage = useRefreshAIUsage()
   const [job, setJob] = useState<Job | null>(null)
@@ -98,7 +103,7 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
     "idle"
   )
   const [error, setError] = useState("")
-  const suggest = useSuggestTitleAndTags({ onTitle, onTags })
+  const suggest = useSuggestTitle(onTitle)
   const abort = useRef<AbortController | null>(null)
 
   const selection = () => {
@@ -109,7 +114,7 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
   }
 
   const noteText = () =>
-    editor?.getText({ blockSeparator: "\n\n" }).trim() ?? ""
+    (editor?.getText({ blockSeparator: "\n\n" }) ?? plainText?.() ?? "").trim()
 
   const run = async (next: Job, lang?: string) => {
     abort.current?.abort()
@@ -142,6 +147,7 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
   const start = (operation: Job["operation"]) => {
     if (operation === "improve" || operation === "explain") {
       const sel = selection()
+      if (!editor) return toast.info("Improve and Explain work on text notes.")
       if (!sel) return toast.info("Select some text in the note first.")
       return run({ operation, ...sel })
     }
@@ -156,7 +162,7 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
     run({ operation, text })
   }
 
-  const titleAndTags = () => {
+  const suggestTitle = () => {
     const text = noteText()
     if (!text) return toast.info("Write something first.")
     suggest.mutate(`${title}\n\n${text}`)
@@ -191,7 +197,7 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={!editor || suggest.isPending}
+                disabled={(!editor && !plainText) || suggest.isPending}
                 aria-label="AI tools"
               >
                 {suggest.isPending ? (
@@ -247,8 +253,8 @@ export function NoteAIMenu({ editor, title, onTitle, onTags }: Props) {
           >
             <IconLanguage /> Translate…
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={blocked} onSelect={titleAndTags}>
-            <IconTags /> Suggest title &amp; tags
+          <DropdownMenuItem disabled={blocked} onSelect={suggestTitle}>
+            <IconHeading /> Suggest title
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

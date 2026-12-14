@@ -21,8 +21,10 @@ Everything runs on free tiers: Vercel Hobby, MongoDB Atlas M0, the Gemini free A
 - Rate-limited auth endpoints
 
 **Notes**
+- **New note** asks *what kind*, Google Keep style: text, checklist, drawing (whiteboard) or picture
+- A dedicated checklist editor (Enter for the next item, ticked items move to a collapsible group, drag to reorder), and pictures attached to any note
 - Rich text editor (TipTap) that autosaves, with version history and restore
-- Folders, tags (shadcn combobox chips), favourites, archive, and a Bin that empties itself after 30 days
+- Folders, favourites, archive, and a Bin that empties itself after 30 days
 - Keyword search, filters and sorting, with the state kept in the URL
 - Pagination on every long list (notes, favourites, archive, bin, whiteboards, AI history)
 
@@ -30,7 +32,7 @@ Everything runs on free tiers: Vercel Hobby, MongoDB Atlas M0, the Gemini free A
 - Excalidraw boards that save as you draw, with thumbnails and full-screen mode
 
 **AI (Gemini)**
-- Improve writing, explain, summarize, translate, suggest a title and tags
+- Improve writing, explain, summarize, translate, suggest a title
 - Search by meaning: hybrid vector + keyword search
 - **Ask your notes:** answers grounded in your notes *and* whiteboard text, with numbered sources
 - Related notes, a daily usage meter with per-user and global limits, and an AI history page
@@ -66,7 +68,7 @@ Browser ── https://your-app.vercel.app ──┐
 | Editor / board | TipTap v3, Excalidraw |
 | Email | Gmail SMTP via Nodemailer |
 | Hosting | Vercel Hobby (both apps, one domain) |
-| Tests | pytest against a real MongoDB test database (45 tests) |
+| Tests | pytest against a real MongoDB test database (46 tests) |
 
 ## Run it locally
 

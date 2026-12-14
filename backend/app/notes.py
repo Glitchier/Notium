@@ -13,7 +13,7 @@ from app.ai import retrieval
 from app.ai.deps import get_embedder
 from app.ai.provider import EmbeddingProvider, ProviderError
 from app.db import get_db
-from app.sanitize import clean_html, html_to_text
+from app.sanitize import clean_html, first_image, html_to_text
 from app.security import CurrentUser
 
 DB = Annotated[AsyncDatabase, Depends(get_db)]
@@ -22,7 +22,17 @@ VERSION_EVERY = timedelta(minutes=10)
 View = Literal["all", "favorites", "archived", "trash"]
 Sort = Literal["updated", "created", "title"]
 SORTS = {"updated": [("updated_at", -1)], "created": [("created_at", -1)], "title": [("title", 1)]}
-Tag = Annotated[str, Field(min_length=1, max_length=40)]
+# Like Google Keep: a note's body is EITHER rich text OR a checklist, never both (Keep API: Section
+# holds `text` or `list`). Pictures are attachments beside the body, shown above it.
+Kind = Literal["text", "checklist"]
+ImageRef = Annotated[str, Field(pattern=r"^/files/[0-9a-f]{24}$")]  # only pictures stored by Notium
+
+
+class ListItem(BaseModel):
+    id: str = Field(min_length=1, max_length=40)  # made by the browser; keeps React rows stable
+    text: str = Field("", max_length=1000)        # Keep's limit per item
+    checked: bool = False
+    indent: bool = False                          # one level of nesting, as in Keep
 
 
 def now() -> datetime:
@@ -39,16 +49,20 @@ def object_id(value: str, what: str = "Note") -> ObjectId:
 
 class NoteCreate(BaseModel):
     title: str = Field("", max_length=200)
+    kind: Kind = "text"
     content_html: str = Field("", max_length=500_000)
+    items: list[ListItem] = Field([], max_length=1000)
+    images: list[ImageRef] = Field([], max_length=10)
     folder_id: str | None = None
-    tags: list[Tag] = Field([], max_length=20)
 
 
 class NotePatch(BaseModel):
     title: str | None = Field(None, max_length=200)
+    kind: Kind | None = None  # switching kind = Keep's "Show / Hide checkboxes"
     content_html: str | None = Field(None, max_length=500_000)
+    items: list[ListItem] | None = Field(None, max_length=1000)
+    images: list[ImageRef] | None = Field(None, max_length=10)
     folder_id: str | None = None  # explicit null = move to the root
-    tags: list[Tag] | None = Field(None, max_length=20)
     is_favorite: bool | None = None
     is_archived: bool | None = None
 
@@ -56,10 +70,13 @@ class NotePatch(BaseModel):
 class NoteOut(BaseModel):
     id: str
     title: str
+    kind: Kind = "text"
     content_html: str = ""  # empty in lists: cards only need the snippet; open the note for the HTML
+    items: list[ListItem] = []
+    images: list[str] = []
     snippet: str
+    cover: str | None = None  # the card's picture, e.g. /files/<id>
     folder_id: str | None
-    tags: list[str]
     is_favorite: bool
     is_archived: bool
     deleted_at: datetime | None
@@ -75,9 +92,10 @@ class NotePage(BaseModel):
 def to_out(doc: dict) -> NoteOut:
     return NoteOut(
         id=str(doc["_id"]), title=doc["title"], content_html=doc.get("content_html", ""),
-        snippet=doc["content_text"][:160],
+        kind=doc.get("kind", "text"), items=doc.get("items", []), images=doc.get("images", []),
+        snippet=doc["content_text"][:160], cover=doc.get("cover"),
         folder_id=str(doc["folder_id"]) if doc.get("folder_id") else None,
-        tags=doc["tags"], is_favorite=doc["is_favorite"], is_archived=doc["is_archived"],
+        is_favorite=doc["is_favorite"], is_archived=doc["is_archived"],
         deleted_at=doc["deleted_at"], created_at=doc["created_at"], updated_at=doc["updated_at"],
     )
 
@@ -103,12 +121,36 @@ async def owned_folder_id(db: AsyncDatabase, user_id: str, folder_id: str | None
     return oid
 
 
-def clean(changes: dict) -> dict:
+BODY = {"kind", "content_html", "items", "images"}
+
+
+def body_text(note: dict) -> str:
+    """Plain text of the body, for cards, keyword search, embeddings and the AI."""
+    if note.get("kind") == "checklist":
+        return "\n".join(("☑ " if i["checked"] else "☐ ") + i["text"] for i in note.get("items", []))
+    return html_to_text(note.get("content_html", ""))
+
+
+def clean(changes: dict, current: dict | None = None) -> dict:
+    """Sanitize what the client sent and recompute what's derived from it. `current` is the note
+    as stored (None when creating): a patch may send only `items`, but the text depends on `kind`."""
     if "content_html" in changes:
         changes["content_html"] = clean_html(changes["content_html"])
-        changes["content_text"] = html_to_text(changes["content_html"])
-    if "tags" in changes:
-        changes["tags"] = sorted({t.strip().lower() for t in changes["tags"] if t.strip()})
+    # One body only. Switching kind clears the other body; a body that doesn't match the kind is
+    # dropped (e.g. a late autosave from the text editor arriving after "Show checkboxes").
+    kind = changes.get("kind") or (current or {}).get("kind", "text")
+    if kind == "checklist":
+        changes.pop("content_html", None)
+        if "kind" in changes:
+            changes["content_html"] = ""
+    else:
+        changes.pop("items", None)
+        if "kind" in changes:
+            changes["items"] = []
+    if BODY & changes.keys():
+        state = (current or {}) | changes
+        changes["content_text"] = body_text(state)
+        changes["cover"] = (state.get("images") or [None])[0] or first_image(state.get("content_html", ""))
     return changes
 
 
@@ -118,11 +160,12 @@ async def maybe_snapshot(db: AsyncDatabase, note: dict) -> None:
     if last is None or now() - last["created_at"] > VERSION_EVERY:
         await db.note_versions.insert_one({
             "note_id": note["_id"], "user_id": note["user_id"], "title": note["title"],
-            "content_html": note["content_html"], "created_at": now()})
+            "content_html": note["content_html"], "kind": note.get("kind", "text"),
+            "items": note.get("items", []), "created_at": now()})
 
 
 async def apply_changes(db: AsyncDatabase, note: dict, changes: dict) -> dict:
-    if "title" in changes or "content_html" in changes:
+    if changes.keys() & {"title", "kind", "content_html", "items"}:  # not pictures: no text changed
         await maybe_snapshot(db, note)
         changes["needs_embedding"] = True
     changes["updated_at"] = now()
@@ -131,7 +174,7 @@ async def apply_changes(db: AsyncDatabase, note: dict, changes: dict) -> dict:
         return_document=ReturnDocument.AFTER)
 
 
-def note_filter(user_id: str, view: View = "all", folder_id: str | None = None, tag: str | None = None) -> dict:
+def note_filter(user_id: str, view: View = "all", folder_id: str | None = None) -> dict:
     query: dict = {"user_id": user_id}
     if view == "trash":
         query["deleted_at"] = {"$ne": None}
@@ -142,8 +185,6 @@ def note_filter(user_id: str, view: View = "all", folder_id: str | None = None, 
             query["is_favorite"] = True
     if folder_id:
         query["folder_id"] = object_id(folder_id, "Folder")
-    if tag:
-        query["tags"] = tag  # on an array field this means "contains"
     return query
 
 
@@ -152,11 +193,11 @@ LIST_FIELDS = {"content_html": 0}  # the heaviest field, and no list shows it
 
 
 async def search_notes(db: AsyncDatabase, user_id: str, *, view: View = "all", folder_id: str | None = None,
-                       tag: str | None = None, q: str | None = None, sort: Sort = "updated",
+                       q: str | None = None, sort: Sort = "updated",
                        page: int = 1, page_size: int = PAGE_SIZE,
                        embedder: EmbeddingProvider | None = None) -> tuple[list[dict], int]:
     """The search seam: every list and search goes through here; callers never change."""
-    query = note_filter(user_id, view, folder_id, tag)
+    query = note_filter(user_id, view, folder_id)
     if q and embedder:
         return await hybrid_search(db, user_id, query, q, embedder, page, page_size)
     if q:
@@ -180,7 +221,7 @@ async def hybrid_search(db: AsyncDatabase, user_id: str, query: dict, q: str, em
     except (ProviderError, OperationFailure):
         vector_ids = []  # AI or vector index unavailable: keyword results still work
     ranked = retrieval.rrf(keyword_ids, vector_ids)[:100]
-    # Re-apply every filter (owner, view, folder, tag): vector hits can include archived or trashed notes.
+    # Re-apply every filter (owner, view, folder): vector hits can include archived or trashed notes.
     found = {d["_id"]: d async for d in db.notes.find(query | {"_id": {"$in": ranked}}, LIST_FIELDS)}
     ordered = [found[i] for i in ranked if i in found]
     start = (page - 1) * page_size
@@ -193,11 +234,11 @@ async def hybrid_search(db: AsyncDatabase, user_id: str, query: dict, q: str, em
 async def list_notes(db: DB, user: CurrentUser,
                      embedder: Annotated[EmbeddingProvider, Depends(get_embedder)],
                      view: View = "all", folder_id: str | None = None,
-                     tag: str | None = None, q: Annotated[str | None, Query(max_length=200)] = None,
+                     q: Annotated[str | None, Query(max_length=200)] = None,
                      sort: Sort = "updated", page: Annotated[int, Query(ge=1)] = 1,
                      page_size: Annotated[int, Query(ge=1, le=100)] = PAGE_SIZE,
                      semantic: bool = False) -> NotePage:
-    items, total = await search_notes(db, user.id, view=view, folder_id=folder_id, tag=tag, q=q,
+    items, total = await search_notes(db, user.id, view=view, folder_id=folder_id, q=q,
                                       sort=sort, page=page, page_size=page_size,
                                       embedder=embedder if semantic else None)
     return NotePage(items=[to_out(d) for d in items], total=total)
@@ -224,8 +265,8 @@ async def get_note(note_id: str, db: DB, user: CurrentUser) -> NoteOut:
 async def update_note(note_id: str, body: NotePatch, db: DB, user: CurrentUser) -> NoteOut:
     sent = body.model_dump(exclude_unset=True)  # only the fields the client actually sent
     # null means "clear" only for folder_id; for every other field it's ignored
-    changes = clean({k: v for k, v in sent.items() if v is not None or k == "folder_id"})
     note = await owned_note(db, user.id, note_id)
+    changes = clean({k: v for k, v in sent.items() if v is not None or k == "folder_id"}, note)
     if "folder_id" in changes:
         changes["folder_id"] = await owned_folder_id(db, user.id, changes["folder_id"])
     return to_out(await apply_changes(db, note, changes))
@@ -264,7 +305,7 @@ async def list_versions(note_id: str, db: DB, user: CurrentUser) -> list[dict]:
     note = await owned_note(db, user.id, note_id)
     cursor = db.note_versions.find({"note_id": note["_id"], "user_id": user.id}).sort("created_at", -1).limit(50)
     return [{"id": str(v["_id"]), "title": v["title"], "created_at": v["created_at"],
-             "snippet": html_to_text(v["content_html"])[:160]} async for v in cursor]
+             "snippet": body_text(v)[:160]} async for v in cursor]
 
 
 @router.post("/{note_id}/versions/{version_id}/restore")
@@ -274,13 +315,7 @@ async def restore_version(note_id: str, version_id: str, db: DB, user: CurrentUs
         {"_id": object_id(version_id, "Version"), "note_id": note["_id"], "user_id": user.id})
     if version is None:
         raise HTTPException(404, "Version not found")
-    changes = clean({"title": version["title"], "content_html": version["content_html"]})
+    changes = clean({"title": version["title"], "kind": version.get("kind", "text"),
+                     "content_html": version["content_html"], "items": version.get("items", [])}, note)
     return to_out(await apply_changes(db, note, changes))
 
-
-tags_router = APIRouter(prefix="/api/tags", tags=["tags"])
-
-
-@tags_router.get("")
-async def list_tags(db: DB, user: CurrentUser) -> list[str]:
-    return sorted(await db.notes.distinct("tags", {"user_id": user.id, "deleted_at": None}))

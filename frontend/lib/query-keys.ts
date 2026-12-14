@@ -1,12 +1,12 @@
 export const noteQueryKeys = {
   all: ["notes"] as const,
+  lists: ["notes", "list"] as const, // every list page at once
   list: (params: object) => ["notes", "list", params] as const,
   detail: (id: string) => ["notes", "detail", id] as const,
   versions: (id: string) => ["notes", "versions", id] as const,
 }
 
 export const folderQueryKeys = { all: ["folders"] as const }
-export const tagQueryKeys = { all: ["tags"] as const }
 
 export const aiQueryKeys = {
   usage: ["ai", "usage"] as const,

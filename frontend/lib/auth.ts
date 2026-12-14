@@ -24,7 +24,7 @@ function getMongoClient() {
 }
 
 const client = getMongoClient()
-const db = client.db()
+export const db = client.db() // also used by app/files (note pictures)
 
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),

@@ -9,7 +9,7 @@ import { api, apiResponse } from "@/lib/api"
 import { aiQueryKeys } from "@/lib/query-keys"
 
 export type AIOperation =
-  "summarize" | "improve" | "explain" | "title" | "tags" | "translate"
+  "summarize" | "improve" | "explain" | "title" | "translate"
 
 export const AI_MAX_CHARS = 20_000 // the backend rejects longer text (it caps tokens, and so quota)
 
@@ -40,7 +40,7 @@ export async function streamAI(
 }
 
 const completeAI = (body: AIBody) =>
-  api<{ text?: string; tags?: string[] }>("/ai/complete", {
+  api<{ text: string }>("/ai/complete", {
     method: "POST",
     body: JSON.stringify(body),
   })
@@ -95,25 +95,18 @@ export const useRefreshAIUsage = () => {
   }
 }
 
-// ✨ Title & tags: two requests, one after the other (each is checked against your quota).
-// The title is applied as soon as it arrives, so it's kept even if the tags request then fails.
-export const useSuggestTitleAndTags = ({
-  onTitle,
-  onTags,
-}: {
-  onTitle: (title: string) => void
-  onTags: (tags: string[]) => void
-}) => {
+// ✨ Suggest a title for the whole note.
+export const useSuggestTitle = (onTitle: (title: string) => void) => {
   const refreshUsage = useRefreshAIUsage()
   return useMutation({
     mutationFn: async (text: string) => {
-      const body = text.slice(0, AI_MAX_CHARS)
-      const t = await completeAI({ operation: "title", text: body })
+      const t = await completeAI({
+        operation: "title",
+        text: text.slice(0, AI_MAX_CHARS),
+      })
       if (t.text) onTitle(t.text.replace(/^["']|["']$/g, "").slice(0, 200))
-      const g = await completeAI({ operation: "tags", text: body })
-      if (g.tags?.length) onTags(g.tags)
     },
-    onSuccess: () => toast.success("Title and tags suggested."),
+    onSuccess: () => toast.success("Title suggested."),
     onError: (error) => toast.error(error.message),
     onSettled: refreshUsage,
   })

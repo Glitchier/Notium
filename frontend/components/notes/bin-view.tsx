@@ -50,14 +50,20 @@ function BinActions({ note }: { note: Note }) {
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{note.title || "Untitled"}” forever?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Delete “{note.title || "Untitled"}” forever?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              The note and its version history are deleted. This can&apos;t be undone.
+              The note and its version history are deleted. This can&apos;t be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => remove.mutate(note.id)}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => remove.mutate(note.id)}
+            >
               Delete forever
             </AlertDialogAction>
           </AlertDialogFooter>

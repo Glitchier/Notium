@@ -30,7 +30,6 @@ app = FastAPI(title="Notium API", lifespan=lifespan,
               docs_url=None if PRODUCTION else "/api/docs",
               openapi_url=None if PRODUCTION else "/api/openapi.json")
 app.include_router(notes.router)
-app.include_router(notes.tags_router)
 app.include_router(folders.router)
 app.include_router(boards.router)
 app.include_router(ai.router)

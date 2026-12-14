@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { type NotePatch, useUpdateNote } from "@/features/notes"
 
 /**
- * Collects changes (title, body, tags…) and sends ONE PATCH 800 ms after the last change.
+ * Collects changes (title, body, pictures…) and sends ONE PATCH 800 ms after the last change.
  * Avoids the three autosave bugs from guide 04, step 6:
  *  1. flooding: one request per pause, not per keystroke
  *  2. out-of-order saves: useUpdateNote's `scope` queues them

@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 
 class AIRequest(BaseModel):
-    operation: Literal["summarize", "improve", "explain", "title", "tags", "translate"]
+    operation: Literal["summarize", "improve", "explain", "title", "translate"]
     text: str = Field(min_length=1, max_length=20_000)  # caps tokens, and so quota
     language: str | None = Field(None, max_length=40)
 
@@ -43,8 +43,7 @@ async def complete(body: AIRequest, db: DB, user: CurrentUser, provider: Provide
         await finish(db, entry, "error")
         raise upstream_error(e)
     await finish(db, entry, "ok", result.input_tokens, result.output_tokens)
-    text = result.text.strip()
-    return {"tags": prompts.parse_tags(text)} if body.operation == "tags" else {"text": text}
+    return {"text": result.text.strip()}
 
 
 @router.post("/stream")
@@ -90,7 +89,7 @@ async def ask(body: AskRequest, db: DB, user: CurrentUser, provider: Provider, e
     folders = {f["_id"]: f["name"] async for f in db.folders.find({"user_id": user.id})}
     notes = await db.notes.find(
         {"user_id": user.id, "deleted_at": None},
-        {"title": 1, "tags": 1, "folder_id": 1, "is_archived": 1}).sort("updated_at", -1).limit(100).to_list()
+        {"title": 1, "folder_id": 1, "is_archived": 1}).sort("updated_at", -1).limit(100).to_list()
     boards = await db.boards.find({"user_id": user.id}, {"title": 1}).sort("updated_at", -1).limit(100).to_list()
     # Where each source lives: a chunk belongs to a note OR a whiteboard. Sources may be older than the 100 above.
     found = {n["_id"]: ("note", n["title"], f"/notes/{n['_id']}") async for n in db.notes.find(
@@ -100,7 +99,7 @@ async def ask(body: AskRequest, db: DB, user: CurrentUser, provider: Provider, e
               async for b in db.boards.find(
                   {"_id": {"$in": [c["board_id"] for c in chunks if c.get("board_id")]}, "user_id": user.id},
                   {"title": 1})}
-    catalog = [(n["title"], folders.get(n.get("folder_id")), n["tags"], n["is_archived"]) for n in notes]
+    catalog = [(n["title"], folders.get(n.get("folder_id")), n["is_archived"]) for n in notes]
     owner = [c.get("note_id") or c.get("board_id") for c in chunks]
     sources = [found[o] + (c["text"],) for o, c in zip(owner, chunks) if o in found]
     system, prompt = prompts.ask(body.question, [(f"{kind}: {title}", text) for kind, title, _, text in sources],

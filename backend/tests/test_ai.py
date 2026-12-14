@@ -1,12 +1,13 @@
 """Guide 05: AI with no key and no network."""
-from app.ai.prompts import parse_tags
 from app.config import settings
 from conftest import auth
 
 
-def test_ai_complete_and_tags_are_parsed(client):
+def test_ai_complete(client):
+    r = client.post("/api/ai/complete", json={"operation": "title", "text": "notes"}, headers=auth("ai1"))
+    assert r.json() == {"text": "python, FastAPI , #web, python"}
     r = client.post("/api/ai/complete", json={"operation": "tags", "text": "notes"}, headers=auth("ai1"))
-    assert r.json() == {"tags": ["python", "fastapi", "web"]}
+    assert r.status_code == 422  # tags were removed
 
 
 def test_ai_stream(client):
@@ -34,6 +35,3 @@ def test_global_quota_503(client, monkeypatch):
     r = client.post("/api/ai/complete", json={"operation": "title", "text": "x"}, headers=auth("someone-new"))
     assert r.status_code == 503  # earlier tests already used today's (tiny) global budget
 
-
-def test_parse_tags_treats_output_as_untrusted():
-    assert parse_tags("A, a, " + "x" * 50 + ", b, c, d, e, f") == ["a", "b", "c", "d", "e"]

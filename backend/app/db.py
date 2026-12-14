@@ -45,6 +45,8 @@ async def create_indexes(db: AsyncDatabase) -> None:
         IndexModel([("user_id", 1), ("needs_embedding", 1)]),  # lazy catch-up
     ])
     await db.note_chunks.create_indexes([IndexModel([("note_id", 1)]), IndexModel([("board_id", 1)])])
+    # Pictures in notes. Written and served by Next.js (frontend/app/files), which can read the login cookie.
+    await db.images.create_indexes([IndexModel([("user_id", 1)])])
     await create_vector_index(db)
 
 

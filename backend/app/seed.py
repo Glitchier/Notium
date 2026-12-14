@@ -18,7 +18,7 @@ from app.sanitize import clean_html, html_to_text
 
 FOLDERS = ["Work", "Study", "Personal", "Recipes"]
 
-# (folder, title, tags, favorite, archived, trashed, days_ago, html)
+# (folder, title, tags (unused since tags were removed), favorite, archived, trashed, days_ago, html)
 NOTES = [
     ("Work", "Q1 product roadmap", ["planning", "product"], True, False, False, 1,
      "<h2>Goals</h2><ul><li>Ship AI search to everyone</li><li>Cut page load under 1s</li>"
@@ -242,12 +242,12 @@ async def main(args: list[str]) -> None:
                 r = await db.folders.insert_one({"user_id": user_id, "name": name, "created_at": now, "seed": True})
                 folder_ids[name] = r.inserted_id
 
-        for folder, title, tags, fav, archived, trashed, days, html in NOTES:
+        for folder, title, _tags, fav, archived, trashed, days, html in NOTES:
             t = now - timedelta(days=days, hours=len(title) % 7)
             html = clean_html(html)
             r = await db.notes.insert_one({
                 "user_id": user_id, "title": title, "content_html": html, "content_text": html_to_text(html),
-                "folder_id": folder_ids.get(folder), "tags": sorted(tags), "is_favorite": fav,
+                "folder_id": folder_ids.get(folder), "is_favorite": fav,
                 "is_archived": archived, "deleted_at": now if trashed else None,
                 "needs_embedding": not trashed, "created_at": t, "updated_at": t, "seed": True,
             })

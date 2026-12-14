@@ -15,10 +15,10 @@ def test_html_is_sanitized_on_write(client):
     assert note["snippet"] == "Hi"
 
 
-def test_patch_partial_update_and_tags(client):
+def test_patch_partial_update(client):
     note = new_note(client, title="Draft", content_html="<p>a</p>")
-    r = client.patch(f"/api/notes/{note['id']}", json={"tags": ["Work", " work ", "Ideas"]}, headers=auth())
-    assert r.json()["tags"] == ["ideas", "work"]
+    r = client.patch(f"/api/notes/{note['id']}", json={"is_favorite": True}, headers=auth())
+    assert "tags" not in r.json()
     assert r.json()["title"] == "Draft"  # untouched: it wasn't sent
     r = client.patch(f"/api/notes/{note['id']}", json={"title": None}, headers=auth())
     assert r.json()["title"] == "Draft"  # null is ignored for title
@@ -100,10 +100,6 @@ def test_pagination_bounds(client):
     assert client.get("/api/notes?page=0", headers=auth()).status_code == 422
 
 
-def test_tags_endpoint(client):
-    new_note(client, "tagger", title="a", tags=["Zeta", "alpha"])
-    assert client.get("/api/tags", headers=auth("tagger")).json() == ["alpha", "zeta"]
-
 
 def test_sanitize_units():
     assert html_to_text(clean_html("<p>Tom &amp; Jerry</p><p>b</p>")) == "Tom & Jerry\nb"
@@ -121,3 +117,50 @@ def test_list_pages_of_16_without_html(client):
     assert len(second) == 1 and second[0]["id"] not in {n["id"] for n in first["items"]}
     note = client.get(f"/api/notes/{second[0]['id']}", headers=auth("paula")).json()
     assert note["content_html"] == "<p>body text</p>"  # opening a note still sends the full HTML
+
+
+def test_checklists_and_own_images_survive_cleaning(client):
+    img = "/files/0123456789abcdef01234567"
+    note = new_note(client, "iris", content_html=(
+        f'<img src="{img}" onerror="x()"><img src="https://evil.example/a.png">'
+        '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><p>milk</p></li>'
+        '<li data-checked="false" data-type="taskItem"><p>eggs</p></li></ul>'))
+    assert note["cover"] == img
+    assert "evil" not in note["content_html"] and "onerror" not in note["content_html"]
+    assert 'data-checked="true"' in note["content_html"]
+    assert note["snippet"].startswith("☑ milk") and "☐ eggs" in note["snippet"]
+    listed = client.get("/api/notes", headers=auth("iris")).json()["items"][0]
+    assert listed["cover"] == img  # the card can show it without the note's HTML
+
+
+def test_checklist_notes_like_keep(client):
+    items = [{"id": "a", "text": "milk", "checked": False}, {"id": "b", "text": "eggs", "checked": True}]
+    note = new_note(client, "keep", kind="checklist", items=items, content_html="<p>ignored</p>")
+    assert note["kind"] == "checklist" and note["content_html"] == ""  # one body only
+    assert note["snippet"] == "☐ milk\n☑ eggs"
+    nid = note["id"]
+
+    # a late autosave from the text editor must not bring the text body back
+    r = client.patch(f"/api/notes/{nid}", json={"content_html": "<p>late</p>"}, headers=auth("keep")).json()
+    assert r["content_html"] == "" and r["snippet"] == "☐ milk\n☑ eggs"
+
+    # "Hide checkboxes": becomes a text note and the list is dropped
+    r = client.patch(f"/api/notes/{nid}", json={"kind": "text", "content_html": "<p>milk</p><p>eggs</p>"},
+                     headers=auth("keep")).json()
+    assert r["kind"] == "text" and r["items"] == [] and r["snippet"] == "milk\neggs"
+
+    # keyword search finds checklist items
+    client.patch(f"/api/notes/{nid}", json={"kind": "checklist", "items": items}, headers=auth("keep"))
+    found = client.get("/api/notes?q=eggs", headers=auth("keep")).json()["items"]
+    assert [n["id"] for n in found] == [nid]
+
+
+def test_note_pictures_are_attachments(client):
+    pic = "/files/0123456789abcdef01234567"
+    note = new_note(client, "pics", images=[pic])
+    assert note["images"] == [pic] and note["cover"] == pic
+    bad = client.post("/api/notes", json={"images": ["https://evil.example/x.png"]}, headers=auth("pics"))
+    assert bad.status_code == 422  # only Notium's own /files pictures
+    too_long = client.post("/api/notes", json={"kind": "checklist", "items": [{"id": "x", "text": "a" * 1001}]},
+                           headers=auth("pics"))
+    assert too_long.status_code == 422

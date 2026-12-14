@@ -17,7 +17,7 @@ def test_vector_search_is_scoped_to_the_caller(client):
         db, text, ids = app.state.db, "Secret project codename: Bluebird", {}
         for user in ("v-alice", "v-bob"):
             result = await db.notes.insert_one({
-                "user_id": user, "title": "", "content_html": "", "content_text": text, "tags": [],
+                "user_id": user, "title": "", "content_html": "", "content_text": text,
                 "folder_id": None, "is_favorite": False, "is_archived": False, "deleted_at": None,
                 "needs_embedding": True, "created_at": now(), "updated_at": now()})
             ids[user] = result.inserted_id

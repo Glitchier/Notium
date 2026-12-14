@@ -45,12 +45,11 @@ import {
   PAGE_SIZE,
   type Sort,
   type View,
-  useCreateNote,
   useNotes,
-  useTags,
 } from "@/features/notes"
 import { ListPagination } from "@/components/list-pagination"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { NewNoteDialog } from "./new-note-dialog"
 import { FavoriteButton, NoteCard } from "./note-card"
 
 const ALL = "__all__" // Radix Select can't use "" as an item value
@@ -79,7 +78,6 @@ export function NotesView({
 
   // Filters live in the URL: Back, Refresh and shared links all keep them.
   const q = params.get("q") ?? ""
-  const tag = params.get("tag") ?? undefined
   const folderId = params.get("folder_id") ?? undefined
   const sort = (params.get("sort") as Sort | null) ?? "updated"
   const page = Number(params.get("page") ?? 1)
@@ -109,23 +107,16 @@ export function NotesView({
   const { data, isPending, isPlaceholderData, error, refetch } = useNotes({
     view,
     q: q || undefined,
-    tag,
     folder_id: folderId,
     sort,
     page,
     semantic: semantic || undefined,
   })
   const { data: folders } = useFolders()
-  const { data: tags } = useTags()
-  const createNote = useCreateNote()
+  const [choosing, setChoosing] = useState(false) // the "What kind of note?" dialog
+  const newNote = () => setChoosing(true)
 
-  const newNote = () =>
-    createNote.mutate(
-      { title: "", content_html: "", folder_id: folderId ?? null },
-      { onSuccess: (note) => router.push(`/notes/${note.id}`) }
-    )
-
-  const filtered = Boolean(q || tag || folderId)
+  const filtered = Boolean(q || folderId)
 
   return (
     <div className="flex flex-col gap-6">
@@ -135,7 +126,7 @@ export function NotesView({
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         {view === "all" && (
-          <Button onClick={newNote} disabled={createNote.isPending}>
+          <Button onClick={newNote}>
             <IconPlus />
             New note
           </Button>
@@ -176,23 +167,6 @@ export function NotesView({
             {folders?.map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={tag ?? ALL}
-          onValueChange={(v) => setParams({ tag: v === ALL ? undefined : v })}
-        >
-          <SelectTrigger className="w-36" aria-label="Filter by tag">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>All tags</SelectItem>
-            {tags?.map((t) => (
-              <SelectItem key={t} value={t}>
-                #{t}
               </SelectItem>
             ))}
           </SelectContent>
@@ -271,7 +245,6 @@ export function NotesView({
                   setText("")
                   setParams({
                     q: undefined,
-                    tag: undefined,
                     folder_id: undefined,
                     semantic: undefined,
                   })
@@ -281,7 +254,7 @@ export function NotesView({
               </Button>
             ) : (
               view === "all" && (
-                <Button onClick={newNote} disabled={createNote.isPending}>
+                <Button onClick={newNote}>
                   <IconPlus />
                   Write your first note
                 </Button>
@@ -362,6 +335,12 @@ export function NotesView({
           <ListPagination total={data.total} pageSize={PAGE_SIZE} />
         </div>
       )}
+
+      <NewNoteDialog
+        open={choosing}
+        onOpenChange={setChoosing}
+        folderId={folderId}
+      />
     </div>
   )
 }
