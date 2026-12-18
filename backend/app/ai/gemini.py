@@ -9,6 +9,9 @@ from app.ai.provider import Completion, ProviderError
 from app.config import settings
 
 
+THINKING_ROOM = 1000
+
+
 @cache
 def _client() -> genai.Client:
     """Created on the first AI call, not at import: without a key, notes still work."""
@@ -33,10 +36,11 @@ class GeminiProvider:
     def _config(self, system: str, max_tokens: int) -> types.GenerateContentConfig:
         return types.GenerateContentConfig(
             system_instruction=system,
-            max_output_tokens=max_tokens,
-            # Thinking eats max_output_tokens (and quota), so keep it at the lowest level.
-            # Gemini 3+ uses thinking_level; the older thinking_budget=0 now returns a 400.
-            thinking_config=types.ThinkingConfig(thinking_level="MINIMAL"),
+            # Thinking counts towards max_output_tokens, so leave room for it: without this, a
+            # 30-token title can come back empty.
+            max_output_tokens=max_tokens + THINKING_ROOM,
+            # LOW is the lowest level every Gemini 3 model accepts (gemini-3.8-flash rejects MINIMAL).
+            thinking_config=types.ThinkingConfig(thinking_level="LOW"),
         )
 
     async def complete(self, system, user, *, max_tokens):

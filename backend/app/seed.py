@@ -14,11 +14,12 @@ from uuid import uuid4
 
 from app.config import settings
 from app.db import connect
-from app.sanitize import clean_html, html_to_text
+from app.notes import clean
 
 FOLDERS = ["Work", "Study", "Personal", "Recipes"]
 
-# (folder, title, tags (unused since tags were removed), favorite, archived, trashed, days_ago, html)
+# (folder, title, tags (unused since tags were removed), favorite, archived, trashed, days_ago, body)
+# body: HTML for a text note, or a list of lines for a checklist ("x " in front = ticked)
 NOTES = [
     ("Work", "Q1 product roadmap", ["planning", "product"], True, False, False, 1,
      "<h2>Goals</h2><ul><li>Ship AI search to everyone</li><li>Cut page load under 1s</li>"
@@ -45,11 +46,9 @@ NOTES = [
      "<p>Plants turn sunlight, water and carbon dioxide into glucose and oxygen.</p>"
      "<p>It happens in the chloroplasts, using the green pigment chlorophyll.</p>"),
     ("Personal", "Books to read this year", ["reading"], True, False, False, 5,
-     "<ul><li>Atomic Habits</li><li>Deep Work</li><li>The Pragmatic Programmer</li>"
-     "<li>Designing Data-Intensive Applications</li></ul>"),
+     ["x Atomic Habits", "Deep Work", "The Pragmatic Programmer", "Designing Data-Intensive Applications"]),
     ("Personal", "Trip to the mountains: packing list", ["travel"], False, False, False, 9,
-     "<ul><li>Warm jacket and gloves</li><li>Power bank</li><li>First-aid kit</li>"
-     "<li>Water bottle</li><li>Snacks</li></ul>"),
+     ["x Warm jacket and gloves", "x Power bank", "First-aid kit", "Water bottle", "Snacks"]),
     ("Personal", "Workout plan", ["health", "fitness"], False, False, False, 15,
      "<p><strong>Mon/Thu:</strong> upper body. <strong>Tue/Fri:</strong> lower body. "
      "<strong>Wed:</strong> 30 min run. Weekends: rest or a long walk.</p>"),
@@ -74,7 +73,7 @@ NOTES = [
     ("Work", "API naming conventions", ["backend"], False, False, False, 16,
      "<p>Use plural nouns (<code>/notes</code>), kebab-case paths and snake_case JSON fields.</p>"),
     ("Work", "Release checklist", ["planning"], False, False, False, 18,
-     "<ol><li>Run tests</li><li>Check the build</li><li>Update the changelog</li><li>Deploy</li></ol>"),
+     ["x Run tests", "x Check the build", "Update the changelog", "Deploy"]),
     ("Study", "Big O notation in one page", ["algorithms"], False, False, False, 14,
      "<p>O(1) constant, O(log n) binary search, O(n) one loop, O(n log n) good sorting, O(n²) nested loops.</p>"),
     ("Study", "HTTP status codes to remember", ["web"], False, False, False, 17,
@@ -85,7 +84,7 @@ NOTES = [
     ("Study", "The water cycle", ["science"], False, False, False, 21,
      "<p>Evaporation, condensation, precipitation and collection, over and over.</p>"),
     ("Personal", "Gift ideas", ["family"], False, False, False, 20,
-     "<ul><li>Mom: a plant</li><li>Dad: a good book</li><li>Sis: headphones</li></ul>"),
+     ["Mom: a plant", "x Dad: a good book", "Sis: headphones"]),
     ("Personal", "Monthly budget", ["money"], False, False, False, 22,
      "<p>Rent 40%, food 20%, savings 20%, everything else 20%.</p>"),
     ("Personal", "Movies to watch", ["fun"], False, False, False, 24,
@@ -206,6 +205,14 @@ BOARDS = [("How Notium works", _architecture, 1), ("Q1 roadmap brainstorm", _roa
           ("Login flow", _login_flow, 8)]
 
 
+def note_body(body: str | list[str]) -> dict:
+    if isinstance(body, str):
+        return clean({"kind": "text", "content_html": body})
+    return clean({"kind": "checklist", "items": [
+        {"id": uuid4().hex[:8], "text": line.removeprefix("x "), "checked": line.startswith("x "), "indent": False}
+        for line in body]})
+
+
 async def main(args: list[str]) -> None:
     client = connect(settings.mongodb_uri)
     db = client.get_default_database()
@@ -242,11 +249,10 @@ async def main(args: list[str]) -> None:
                 r = await db.folders.insert_one({"user_id": user_id, "name": name, "created_at": now, "seed": True})
                 folder_ids[name] = r.inserted_id
 
-        for folder, title, _tags, fav, archived, trashed, days, html in NOTES:
+        for folder, title, _tags, fav, archived, trashed, days, body in NOTES:
             t = now - timedelta(days=days, hours=len(title) % 7)
-            html = clean_html(html)
-            r = await db.notes.insert_one({
-                "user_id": user_id, "title": title, "content_html": html, "content_text": html_to_text(html),
+            r = await db.notes.insert_one(note_body(body) | {
+                "user_id": user_id, "title": title, "images": [],
                 "folder_id": folder_ids.get(folder), "is_favorite": fav,
                 "is_archived": archived, "deleted_at": now if trashed else None,
                 "needs_embedding": not trashed, "created_at": t, "updated_at": t, "seed": True,

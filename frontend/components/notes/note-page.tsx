@@ -100,7 +100,7 @@ export function NotePage({ id }: { id: string }) {
             </Button>
           )}
           <Button asChild>
-            <Link href="/">Back to notes</Link>
+            <Link href="/notes">Back to notes</Link>
           </Button>
         </EmptyContent>
       </Empty>
@@ -162,7 +162,7 @@ function NoteScreen({ note }: { note: Note }) {
     <div className="flex w-full flex-col gap-4">
       <div className="flex flex-wrap items-center gap-1">
         <Button variant="ghost" size="sm" asChild>
-          <Link href="/">
+          <Link href="/notes">
             <IconArrowLeft />
             Notes
           </Link>
@@ -305,7 +305,7 @@ function NoteScreen({ note }: { note: Note }) {
               disabled={trash.isPending}
               onClick={() => {
                 flush()
-                trash.mutate(note.id, { onSuccess: () => router.push("/") })
+                trash.mutate(note.id, { onSuccess: () => router.push("/notes") })
               }}
             >
               <IconTrash />

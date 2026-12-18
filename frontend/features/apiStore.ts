@@ -60,7 +60,7 @@ export const useLogin = () => {
       ),
     onSuccess: () => {
       toast.success("Logged in successfully.")
-      router.replace("/")
+      router.replace("/notes")
     },
     onError: (error) => toast.error(error.message),
   })
@@ -119,4 +119,4 @@ export const useResetPassword = (token: string) => {
 
 export const signInWith = (provider: "google" | "github") =>
   // On failure Better Auth sends you to /login?error=<code>, which the login form shows.
-  authClient.signIn.social({ provider, callbackURL: "/", errorCallbackURL: "/login" })
+  authClient.signIn.social({ provider, callbackURL: "/notes", errorCallbackURL: "/login" })

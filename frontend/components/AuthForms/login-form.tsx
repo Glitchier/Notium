@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { DemoButton } from "@/components/demo-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -166,6 +167,7 @@ export function LoginForm({
                     "Login"
                   )}
                 </Button>
+                <DemoButton />
                 <FieldDescription className="text-center">
                   Don&apos;t have an account?{" "}
                   <Link href="/signup">Sign up</Link>

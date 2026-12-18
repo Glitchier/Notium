@@ -1,5 +1,8 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 import { NotesView } from "@/components/notes/notes-view"
+
+export const metadata: Metadata = { title: "All Notes" }
 
 export default function AllNotesPage() {
   return (

@@ -8,8 +8,12 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { auth } from "@/lib/auth"
+import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+
+// Private pages: nothing here for a search engine.
+export const metadata: Metadata = { robots: { index: false, follow: false } }
 
 export default async function DashboardLayout({
   children,

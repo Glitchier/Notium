@@ -1,9 +1,15 @@
 import { betterAuth } from "better-auth"
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api"
 import { mongodbAdapter } from "better-auth/adapters/mongodb"
 import { jwt } from "better-auth/plugins"
 import { nextCookies } from "better-auth/next-js"
 import { MongoClient } from "mongodb"
 import { after } from "next/server"
+import { CLOSED_IN_DEMO, DEMO } from "./demo"
 import { escapeHtml, sendEmail } from "./email"
 
 if (!process.env.MONGODB_URI) {
@@ -33,6 +39,7 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
+      if (user.email === DEMO.email) return // not a real inbox: it would only bounce
       await sendEmail(
         user.email,
         "Reset your Notium password",
@@ -48,13 +55,28 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
+    sendVerificationEmail: async ({ user, url: link }) => {
+      // Verifying signs you in, so land in the app. (The default, "/", is the landing page.)
+      const verify = new URL(link)
+      verify.searchParams.set("callbackURL", "/notes")
+      const url = escapeHtml(verify.href)
       await sendEmail(
         user.email,
         "Verify your email for Notium",
         `<p>Hi ${escapeHtml(user.name || "")},</p><p>Click the link below to verify your email address:</p><p><a href="${url}">${url}</a></p><p>This link expires in 1 hour.</p>`
       )
     },
+  },
+  // Enforced here, not only in the UI: anyone can call these addresses directly.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (!CLOSED_IN_DEMO.test(ctx.path)) return
+      const session = await getSessionFromCtx(ctx)
+      if (session?.user.email === DEMO.email)
+        throw new APIError("FORBIDDEN", {
+          message: "The demo account can't be changed.",
+        })
+    }),
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7,

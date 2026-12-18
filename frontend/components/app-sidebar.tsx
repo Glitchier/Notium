@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/sidebar"
 
 const notes: NavItem[] = [
-  { title: "All Notes", url: "/", icon: <IconNotebook /> },
+  { title: "All Notes", url: "/notes", icon: <IconNotebook /> },
   { title: "Whiteboard", url: "/whiteboard", icon: <IconVectorBezier2 /> },
   { title: "Favorites", url: "/favorites", icon: <IconFileStar /> },
   { title: "Folders", url: "/folders", icon: <IconFolderOpen /> },
@@ -48,7 +48,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/">
+              <Link href="/notes">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                   <IconBackground className="size-4" />
                 </div>

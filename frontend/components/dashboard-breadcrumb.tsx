@@ -24,9 +24,10 @@ const names: Record<string, string> = {
 }
 
 const DashboardBreadcrumb = () => {
-  const page = usePathname().split("/")[1]
+  const pathname = usePathname()
+  const page = pathname.split("/")[1]
 
-  if (!page) {
+  if (pathname === "/notes") {
     return (
       <Breadcrumb>
         <BreadcrumbList>
@@ -43,7 +44,7 @@ const DashboardBreadcrumb = () => {
       <BreadcrumbList>
         <BreadcrumbItem className="hidden md:block">
           <BreadcrumbLink asChild>
-            <Link href="/">All Notes</Link>
+            <Link href="/notes">All Notes</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator className="hidden md:block" />

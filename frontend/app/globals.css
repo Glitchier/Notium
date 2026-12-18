@@ -128,6 +128,36 @@
   html {
     @apply font-sans;
   }
+
+  /* Scrollbar: a slim rounded pill with no track or arrows, green while you use it.
+     The transparent border is what keeps the pill away from the edge. */
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    min-height: 48px;
+    border: 3px solid transparent;
+    border-radius: 99px;
+    background: color-mix(in oklab, var(--foreground) 22%, transparent) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--primary);
+  }
+  /* Firefox only knows the standard properties. */
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent;
+    }
+    * {
+      scrollbar-width: thin;
+    }
+  }
 }
 /* AI loading states (components/ai/thinking.tsx) */
 @keyframes ai-dot {

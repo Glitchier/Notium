@@ -1,5 +1,13 @@
+import type { Metadata } from "next"
 import { SignupForm } from "@/components/AuthForms/signup-form"
 import { ThemeToggle } from "@/components/ThemeToggle"
+
+export const metadata: Metadata = {
+  title: "Create a free account",
+  description:
+    "Sign up for Notium with email, Google or GitHub. Free, with no card needed.",
+  alternates: { canonical: "/signup" },
+}
 
 export default function SignupPage() {
   return (
